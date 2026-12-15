@@ -25,3 +25,6 @@ flutter:
   config:
     enable-swift-package-manager: true
   uses-material-design: true
+  assets:
+    - assets/fonts/DejaVuSansMono-Latin.ttf
+    - assets/fonts/DejaVu-LICENSE.txt

@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../application/library_controller.dart';
+import '../export/scan_transcript.dart';
 
 class Optiq extends StatelessWidget {
   const Optiq({super.key, required this.controller});
@@ -256,6 +257,7 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
   late final _name = TextEditingController(text: widget.draft.suggestion);
   bool _grayscale = false;
   bool _useSuggestedCrop = false;
+  bool _includeSearchableText = false;
 
   Future<void> _copyText() async {
     try {
@@ -302,6 +304,7 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
           );
     final theme = Theme.of(context);
     final hasText = widget.draft.text.trim().isNotEmpty;
+    final canIncludeText = canIncludeScanTranscript(widget.draft.text);
     return Scaffold(
       appBar: AppBar(title: const Text('Review scan')),
       bottomNavigationBar: SafeArea(
@@ -318,6 +321,8 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
                   name: _name.text,
                   grayscale: _grayscale,
                   useSuggestedCrop: useCrop,
+                  includeSearchableText:
+                      _includeSearchableText && canIncludeText,
                 )),
                 child: const Text('Save PDF'),
               ),
@@ -392,6 +397,15 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
                     labelText: 'Suggested filename',
                   ),
                 ),
+                if (canIncludeText)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Add searchable text'),
+                    subtitle: const Text('Adds a text page after the scan.'),
+                    value: _includeSearchableText,
+                    onChanged: (value) =>
+                        setState(() => _includeSearchableText = value),
+                  ),
                 const SizedBox(height: 20),
                 Card(
                   margin: EdgeInsets.zero,
@@ -406,11 +420,15 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          'English and other Latin-script text, read from the original photo on this device. '
-                          'The saved PDF contains the page image only.',
+                          'English and other Latin-script text, read from the original photo on this device.',
                         ),
                         if (hasText) ...[
                           const SizedBox(height: 8),
+                          if (!canIncludeText)
+                            const Text(
+                              'Too long to add to the PDF. You can still copy the text.',
+                            ),
+
                           OutlinedButton.icon(
                             onPressed: _copyText,
                             icon: const Icon(Icons.content_copy),

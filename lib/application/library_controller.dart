@@ -20,7 +20,12 @@ typedef ScanDraft = ({
   String suggestion,
   Uint8List? correctedImage,
 });
-typedef ScanChoice = ({String name, bool grayscale, bool useSuggestedCrop});
+typedef ScanChoice = ({
+  String name,
+  bool grayscale,
+  bool useSuggestedCrop,
+  bool includeSearchableText,
+});
 
 class LibraryController extends ChangeNotifier {
   LibraryController({
@@ -109,6 +114,7 @@ class LibraryController extends ChangeNotifier {
                 ? corrected ?? originalBytes
                 : originalBytes,
             grayscale: decision.grayscale,
+            searchableText: decision.includeSearchableText ? text : null,
           ),
         );
         await _documents!.save(

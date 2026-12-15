@@ -82,6 +82,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Copy text'), findsNothing);
+    expect(find.text('Add searchable text'), findsNothing);
     expect(find.text('Save PDF').hitTestable(), findsOneWidget);
   });
 
@@ -132,6 +133,51 @@ void main() {
     await tester.tap(find.text('Save PDF'));
     await tester.pumpAndSettle();
     expect(choice?.useSuggestedCrop, isTrue);
+  });
+
+  testWidgets('Searchable text is opt-in and reaches the save choice', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    ScanChoice? choice;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              choice = await Navigator.of(context).push<ScanChoice>(
+                MaterialPageRoute(
+                  builder: (_) => ScanReviewScreen(
+                    draft: _draft('Text from the original document.'),
+                  ),
+                ),
+              );
+            },
+            child: const Text('Open review'),
+          ),
+        ),
+      ),
+    );
+    final option = find.widgetWithText(SwitchListTile, 'Add searchable text');
+    await tester.tap(find.text('Open review'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(option).value, isFalse);
+    await tester.tap(find.text('Save PDF'));
+    await tester.pumpAndSettle();
+    expect(choice?.includeSearchableText, isFalse);
+
+    await tester.tap(find.text('Open review'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(option);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(option).value, isTrue);
+    await tester.tap(find.text('Save PDF'));
+    await tester.pumpAndSettle();
+    expect(choice?.includeSearchableText, isTrue);
   });
 
   testWidgets('The library loads and cancelled capture returns to idle', (

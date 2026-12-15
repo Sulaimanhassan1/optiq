@@ -1,6 +1,6 @@
 # Optiq · Edgecraft Labs
 
-Optiq is an offline-first Flutter document scanner for iOS, iPadOS, and Android. It captures or imports a page, recognizes English and other Latin-script text on-device with ML Kit, lets you review and copy the extracted text, offers filename review and optional grayscale, and saves an encrypted image-only PDF to the local library.
+Optiq is an offline-first Flutter document scanner for iOS, iPadOS, and Android. It captures or imports a page, recognizes English and other Latin-script text on-device with ML Kit, lets you review and copy the extracted text, offers filename review and optional grayscale, and saves an encrypted PDF to the local library.
 
 ## Development
 
@@ -25,11 +25,11 @@ iOS targets 15.5 or later. Open `ios/Runner.xcworkspace` in Xcode and choose the
 
 The SQLite container still exposes row counts, timestamps, and approximate sizes. The device-bound key is required to reopen the vault. This version has no recovery or cross-device vault transfer. Scanning and sharing involve temporary plaintext in OS/plugin caches. Optiq removes its capture copies after processing and clears its own export staging files after sharing or at the next launch. The receiving app and OS/plugin share caches have independent lifecycles.
 
-`ml/` defines a personalization integration point and a model verification policy. A model candidate must match the model ID and runtime version, advance beyond the highest accepted version supplied by the caller, and pass SHA-256 and Ed25519 verification against the trusted key. No personalization runtime, trained model, signing key, update feed, or activation registry ships with this app. Until an engine is wired in, filenames come from the first non-empty OCR line and manual edits. The vision module normalizes orientation and can suggest a perspective-corrected crop when a bright, fully visible page contrasts clearly with its background. Searchable or multi-page PDF generation, biometric app lock, and learned enhancement require additional implementations.
+`ml/` defines a personalization integration point and a model verification policy. A model candidate must match the model ID and runtime version, advance beyond the highest accepted version supplied by the caller, and pass SHA-256 and Ed25519 verification against the trusted key. No personalization runtime, trained model, signing key, update feed, or activation registry ships with this app. Until an engine is wired in, filenames come from the first non-empty OCR line and manual edits. The vision module normalizes orientation and can suggest a perspective-corrected crop when a bright, fully visible page contrasts clearly with its background. An optional searchable transcript can follow the single scan image. Aligned text overlays, multiple scanned images per PDF, biometric app lock, and learned enhancement require additional implementations.
 
 ## Review and copy text
 
-Scan or import a photo, then open **Extracted text** on the review screen. **Copy text** copies the exact recognized text to the system clipboard only when tapped. The printed page image, not the recognized text, is saved in the PDF. If recognition finds nothing, try a sharper, better-lit image.
+Scan or import a photo, then open **Extracted text** on the review screen. **Copy text** copies the exact recognized text to the system clipboard only when tapped. **Add searchable text** optionally appends one or more text pages after the selected scan image. The image stays unchanged; OCR text is not drawn over it. With the option off, the PDF stays image-only. The transcript comes from the original photo, so check it against the scan. It is included in any copy of the PDF you share. If recognition finds nothing, try a sharper, better-lit image.
 
 When Optiq detects a clear paper boundary, **Use suggested crop** previews a trimmed and straightened page. It starts off, so **Save PDF** keeps the original unless you choose the crop. Turning it off restores the original preview. Images with uncertain or clipped boundaries do not get a crop suggestion. Extracted text is always read from the original photo. The suggested crop is processed on-device in memory and is not saved separately.
 

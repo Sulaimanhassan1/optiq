@@ -1,7 +1,8 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../application/library_controller.dart';
 
@@ -56,7 +57,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (!mounted) return Future.value(null);
     return Navigator.of(
       context,
-    ).push(MaterialPageRoute(builder: (_) => _ReviewScreen(draft: draft)));
+    ).push(MaterialPageRoute(builder: (_) => ScanReviewScreen(draft: draft)));
   }
 
   @override
@@ -65,7 +66,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
+          constraints: const BoxConstraints(maxWidth: 860),
           child: ListenableBuilder(
             listenable: library,
             builder: (context, _) {
@@ -77,14 +78,44 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 20),
-                    Text(
-                      'Your documents',
-                      style: Theme.of(context).textTheme.headlineLarge,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Stored on this device',
-                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    Card(
+                      margin: EdgeInsets.zero,
+                      color: scheme.surfaceContainerLow,
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Row(
+                          children: [
+                            ExcludeSemantics(
+                              child: CircleAvatar(
+                                backgroundColor: scheme.primaryContainer,
+                                foregroundColor: scheme.onPrimaryContainer,
+                                child: const Icon(Icons.lock_outline),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Your documents',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineSmall,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Encrypted PDFs stored on this device',
+                                    style: TextStyle(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 18),
                     if (library.activity case final activity?) ...[
@@ -125,13 +156,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                       library.ready
                                           ? 'No documents yet'
                                           : 'Document library',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleLarge,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge,
                                     ),
                                     if (library.ready)
                                       const Text(
-                                        'Scan a page or import a photo to get started.',
+                                        'Scan a page or import a photo to recognize English text.',
                                         textAlign: TextAlign.center,
                                       ),
                                   ],
@@ -213,17 +244,31 @@ class _LibraryScreenState extends State<LibraryScreen> {
   );
 }
 
-class _ReviewScreen extends StatefulWidget {
-  const _ReviewScreen({required this.draft});
+class ScanReviewScreen extends StatefulWidget {
+  const ScanReviewScreen({super.key, required this.draft});
   final ScanDraft draft;
 
   @override
-  State<_ReviewScreen> createState() => _ReviewScreenState();
+  State<ScanReviewScreen> createState() => _ScanReviewScreenState();
 }
 
-class _ReviewScreenState extends State<_ReviewScreen> {
+class _ScanReviewScreenState extends State<ScanReviewScreen> {
   late final _name = TextEditingController(text: widget.draft.suggestion);
   bool _grayscale = false;
+
+  Future<void> _copyText() async {
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.draft.text));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Text copied')));
+    } on PlatformException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not copy text. Try selecting it.')),
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -238,10 +283,34 @@ class _ReviewScreenState extends State<_ReviewScreen> {
       height: 280,
       fit: BoxFit.contain,
       cacheWidth: 1100,
-      semanticLabel: 'Imported document preview',
+      semanticLabel: 'Document preview',
+      errorBuilder: (_, _, _) =>
+          const Center(child: Text('Preview unavailable')),
     );
+    final theme = Theme.of(context);
+    final hasText = widget.draft.text.trim().isNotEmpty;
     return Scaffold(
       appBar: AppBar(title: const Text('Review scan')),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 772),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(context, (
+                  name: _name.text,
+                  grayscale: _grayscale,
+                )),
+                child: const Text('Save PDF'),
+              ),
+            ),
+          ),
+        ),
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -249,6 +318,8 @@ class _ReviewScreenState extends State<_ReviewScreen> {
             child: ListView(
               padding: const EdgeInsets.all(24),
               children: [
+                Text('Page preview', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
                 if (_grayscale)
                   ColorFiltered(
                     colorFilter: const ColorFilter.matrix([
@@ -289,23 +360,42 @@ class _ReviewScreenState extends State<_ReviewScreen> {
                     labelText: 'Suggested filename',
                   ),
                 ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () => Navigator.pop(context, (
-                    name: _name.text,
-                    grayscale: _grayscale,
-                  )),
-                  child: const Text('Save PDF'),
+                const SizedBox(height: 20),
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Extracted text',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'English and other Latin-script text, recognized on this device. '
+                          'Copy the text here. The saved PDF contains the page image only.',
+                        ),
+                        if (hasText) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: _copyText,
+                            icon: const Icon(Icons.content_copy),
+                            label: const Text('Copy text'),
+                          ),
+                          const SizedBox(height: 8),
+                          SelectableText(widget.draft.text),
+                        ] else ...[
+                          const SizedBox(height: 8),
+                          const Text(
+                            'No text found. Try a sharper photo in even light.',
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 24),
-                Text(
-                  'Recognized text',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                if (widget.draft.text.trim().isEmpty)
-                  const Text('No text detected.')
-                else
-                  SelectableText(widget.draft.text),
               ],
             ),
           ),

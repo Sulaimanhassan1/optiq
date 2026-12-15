@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:optiq/application/library_controller.dart';
@@ -27,7 +29,71 @@ class _Capture implements ImageCapture {
   Future<XFile?> recover() async => null;
 }
 
+ScanDraft _draft(String text) => (
+  photo: XFile('ios/RunnerUITests/ocr-sample.png'),
+  text: text,
+  suggestion: 'Sample',
+);
+
 void main() {
+  testWidgets('Review copies the full English OCR result', (tester) async {
+    const recognized = 'Please keep this receipt.\nTotal: 12.50';
+    final clipboard = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        clipboard.add(
+          (call.arguments as Map<dynamic, dynamic>)['text'] as String,
+        );
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: ScanReviewScreen(draft: _draft(recognized))),
+    );
+    expect(find.text('Save PDF').hitTestable(), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Copy text'),
+      150,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(find.text('Copy text'));
+    await tester.pump();
+    expect(clipboard, [recognized]);
+    expect(find.text('Text copied'), findsOneWidget);
+    expect(find.text('Save PDF').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('Empty OCR is retry guidance, not a clipboard action', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: ScanReviewScreen(draft: _draft('   '))),
+    );
+    await tester.scrollUntilVisible(
+      find.text('No text found. Try a sharper photo in even light.'),
+      150,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('Copy text'), findsNothing);
+    expect(find.text('Save PDF').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('The library loads and cancelled capture returns to idle', (
     tester,
   ) async {

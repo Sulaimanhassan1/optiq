@@ -30,6 +30,11 @@ android {
     }
 
     buildTypes {
+        // Install the crop preview beside the earlier debug build.
+        // This keeps the two test vaults and signing identities separate.
+        debug {
+            applicationIdSuffix = ".cropdebug"
+        }
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.

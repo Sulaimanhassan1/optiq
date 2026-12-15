@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
@@ -11,9 +12,15 @@ import '../export/pdf_export.dart';
 import '../export/share_export.dart';
 import '../ml/model_policy.dart';
 import '../ocr/text_recognition.dart';
+import '../vision/document_crop.dart';
 
-typedef ScanDraft = ({XFile photo, String text, String suggestion});
-typedef ScanChoice = ({String name, bool grayscale});
+typedef ScanDraft = ({
+  XFile photo,
+  String text,
+  String suggestion,
+  Uint8List? correctedImage,
+});
+typedef ScanChoice = ({String name, bool grayscale, bool useSuggestedCrop});
 
 class LibraryController extends ChangeNotifier {
   LibraryController({
@@ -73,18 +80,34 @@ class LibraryController extends ChangeNotifier {
         final suggestion =
             await personalization?.suggestTitle(text) ?? suggestedName(text);
         if (_disposed) return;
+        activity = 'Checking page edges';
+        _notify();
+        final originalBytes = await photo.readAsBytes();
+        Uint8List? corrected;
+        try {
+          corrected = await diagnostics.measure(
+            'page boundary',
+            () => compute(suggestDocumentCrop, originalBytes),
+          );
+        } catch (error) {
+          diagnostics.failure('page boundary', error);
+        }
+        if (_disposed) return;
         final decision = await review((
           photo: photo,
           text: text,
           suggestion: suggestion,
+          correctedImage: corrected,
         ));
         if (decision == null || _disposed) return;
         activity = 'Saving PDF';
         _notify();
         final bytes = await diagnostics.measure(
           'pdf generation',
-          () async => pdf.generate(
-            await photo.readAsBytes(),
+          () => pdf.generate(
+            decision.useSuggestedCrop
+                ? corrected ?? originalBytes
+                : originalBytes,
             grayscale: decision.grayscale,
           ),
         );

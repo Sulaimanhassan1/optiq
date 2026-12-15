@@ -99,9 +99,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                 children: [
                                   Text(
                                     'Your documents',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .headlineSmall,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.headlineSmall,
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
@@ -156,9 +156,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                       library.ready
                                           ? 'No documents yet'
                                           : 'Document library',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleLarge,
                                     ),
                                     if (library.ready)
                                       const Text(
@@ -255,13 +255,15 @@ class ScanReviewScreen extends StatefulWidget {
 class _ScanReviewScreenState extends State<ScanReviewScreen> {
   late final _name = TextEditingController(text: widget.draft.suggestion);
   bool _grayscale = false;
+  bool _useSuggestedCrop = false;
 
   Future<void> _copyText() async {
     try {
       await Clipboard.setData(ClipboardData(text: widget.draft.text));
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Text copied')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Text copied')));
     } on PlatformException {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -278,15 +280,26 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final image = Image.file(
-      File(widget.draft.photo.path),
-      height: 280,
-      fit: BoxFit.contain,
-      cacheWidth: 1100,
-      semanticLabel: 'Document preview',
-      errorBuilder: (_, _, _) =>
-          const Center(child: Text('Preview unavailable')),
-    );
+    final corrected = widget.draft.correctedImage;
+    final useCrop = _useSuggestedCrop && corrected != null;
+    const imageLabel = 'Document preview';
+    final image = corrected != null && _useSuggestedCrop
+        ? Image.memory(
+            corrected,
+            height: 280,
+            fit: BoxFit.contain,
+            cacheWidth: 1100,
+            semanticLabel: 'Cropped and straightened document preview',
+          )
+        : Image.file(
+            File(widget.draft.photo.path),
+            height: 280,
+            fit: BoxFit.contain,
+            cacheWidth: 1100,
+            semanticLabel: imageLabel,
+            errorBuilder: (_, _, _) =>
+                const Center(child: Text('Preview unavailable')),
+          );
     final theme = Theme.of(context);
     final hasText = widget.draft.text.trim().isNotEmpty;
     return Scaffold(
@@ -304,6 +317,7 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
                 onPressed: () => Navigator.pop(context, (
                   name: _name.text,
                   grayscale: _grayscale,
+                  useSuggestedCrop: useCrop,
                 )),
                 child: const Text('Save PDF'),
               ),
@@ -318,7 +332,14 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
             child: ListView(
               padding: const EdgeInsets.all(24),
               children: [
-                Text('Page preview', style: theme.textTheme.titleMedium),
+                Text(
+                  corrected == null
+                      ? 'Page preview'
+                      : useCrop
+                      ? 'Preview · Cropped'
+                      : 'Preview · Original',
+                  style: theme.textTheme.titleMedium,
+                ),
                 const SizedBox(height: 8),
                 if (_grayscale)
                   ColorFiltered(
@@ -348,6 +369,17 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
                   )
                 else
                   image,
+                if (corrected != null)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Use suggested crop'),
+                    subtitle: const Text(
+                      'Trim and straighten the page for the PDF.',
+                    ),
+                    value: _useSuggestedCrop,
+                    onChanged: (value) =>
+                        setState(() => _useSuggestedCrop = value),
+                  ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Grayscale'),
@@ -374,8 +406,8 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          'English and other Latin-script text, recognized on this device. '
-                          'Copy the text here. The saved PDF contains the page image only.',
+                          'English and other Latin-script text, read from the original photo on this device. '
+                          'The saved PDF contains the page image only.',
                         ),
                         if (hasText) ...[
                           const SizedBox(height: 8),

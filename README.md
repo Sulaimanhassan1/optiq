@@ -25,15 +25,19 @@ iOS targets 15.5 or later. Open `ios/Runner.xcworkspace` in Xcode and choose the
 
 The SQLite container still exposes row counts, timestamps, and approximate sizes. The device-bound key is required to reopen the vault. This version has no recovery or cross-device vault transfer. Scanning and sharing involve temporary plaintext in OS/plugin caches. Optiq removes its capture copies after processing and clears its own export staging files after sharing or at the next launch. The receiving app and OS/plugin share caches have independent lifecycles.
 
-`ml/` defines a personalization integration point and a model verification policy. A model candidate must match the model ID and runtime version, advance beyond the highest accepted version supplied by the caller, and pass SHA-256 and Ed25519 verification against the trusted key. No personalization runtime, trained model, signing key, update feed, or activation registry ships with this app. Until an engine is wired in, filenames come from the first non-empty OCR line and manual edits. The current vision module provides resize and orientation normalization. Perspective detection, searchable or multi-page PDF generation, biometric app lock, and learned enhancement require additional implementations.
+`ml/` defines a personalization integration point and a model verification policy. A model candidate must match the model ID and runtime version, advance beyond the highest accepted version supplied by the caller, and pass SHA-256 and Ed25519 verification against the trusted key. No personalization runtime, trained model, signing key, update feed, or activation registry ships with this app. Until an engine is wired in, filenames come from the first non-empty OCR line and manual edits. The vision module normalizes orientation and can suggest a perspective-corrected crop when a bright, fully visible page contrasts clearly with its background. Searchable or multi-page PDF generation, biometric app lock, and learned enhancement require additional implementations.
 
 ## Review and copy text
 
 Scan or import a photo, then open **Extracted text** on the review screen. **Copy text** copies the exact recognized text to the system clipboard only when tapped. The printed page image, not the recognized text, is saved in the PDF. If recognition finds nothing, try a sharper, better-lit image.
 
+When Optiq detects a clear paper boundary, **Use suggested crop** previews a trimmed and straightened page. It starts off, so **Save PDF** keeps the original unless you choose the crop. Turning it off restores the original preview. Images with uncertain or clipped boundaries do not get a crop suggestion. Extracted text is always read from the original photo. The suggested crop is processed on-device in memory and is not saved separately.
+
 ## Test the mobile workflow
 
-The Dart suite covers filename normalization, ciphertext authentication, PDF generation, the signed-model policy, and library UI state. The iOS UI test imports a real image, checks ML Kit’s exact OCR result, saves a PDF, and reopens the library after relaunch to check persistence. With an iPhone simulator booted, seed the fixture as its newest photo:
+The Android crop preview debug build installs beside the earlier debug app as `com.edgecraftlabs.optiq.cropdebug` with a separate library. It does not replace the earlier app or vault. The release application ID is unchanged.
+
+The Dart suite covers filename normalization, ciphertext authentication, PDF generation, the signed-model policy, library UI state, and synthetic crop cases (tilted page, clipped boundary, low contrast, and two competing pages). The iOS UI test imports a real image, checks ML Kit’s exact OCR result, saves a PDF, and reopens the library after relaunch to check persistence. With an iPhone simulator booted, seed the fixture as its newest photo:
 
 ```sh
 flutter build ios --simulator

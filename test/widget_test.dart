@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:optiq/application/library_controller.dart';
@@ -31,6 +32,7 @@ ScanDraft _draft(String text) => (
   photo: XFile('ios/RunnerUITests/ocr-sample.png'),
   text: text,
   suggestion: 'Sample',
+  correctedImage: null,
 );
 
 void main() {
@@ -81,6 +83,55 @@ void main() {
     );
     expect(find.text('Copy text'), findsNothing);
     expect(find.text('Save PDF').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('Crop is optional, reversible and passed to Save PDF', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final crop = img.encodePng(img.Image(width: 16, height: 20));
+    ScanChoice? choice;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              choice = await Navigator.of(context).push<ScanChoice>(
+                MaterialPageRoute(
+                  builder: (_) => ScanReviewScreen(
+                    draft: (
+                      photo: _draft('').photo,
+                      text: 'Printed words',
+                      suggestion: 'Sample',
+                      correctedImage: crop,
+                    ),
+                  ),
+                ),
+              );
+            },
+            child: const Text('Open review'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Preview · Original'), findsOneWidget);
+    final toggle = find.text('Use suggested crop');
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('Preview · Cropped'), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('Preview · Original'), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save PDF'));
+    await tester.pumpAndSettle();
+    expect(choice?.useSuggestedCrop, isTrue);
   });
 
   testWidgets('The library loads and cancelled capture returns to idle', (

@@ -55,16 +55,9 @@ void main() {
     );
     expect(find.text('Save PDF').hitTestable(), findsOneWidget);
 
-    await tester.scrollUntilVisible(
-      find.text('Copy text'),
-      150,
-      scrollable: find
-          .descendant(
-            of: find.byType(ListView),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy text').hitTestable(), findsOneWidget);
     await tester.tap(find.text('Copy text'));
     await tester.pump();
     expect(clipboard, [recognized]);
@@ -78,15 +71,13 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: ScanReviewScreen(draft: _draft('   '))),
     );
-    await tester.scrollUntilVisible(
-      find.text('No text found. Try a sharper photo in even light.'),
-      150,
-      scrollable: find
-          .descendant(
-            of: find.byType(ListView),
-            matching: find.byType(Scrollable),
-          )
-          .first,
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(
+      find
+          .text('No text found. Try a sharper photo in even light.')
+          .hitTestable(),
+      findsOneWidget,
     );
     expect(find.text('Copy text'), findsNothing);
     expect(find.text('Save PDF').hitTestable(), findsOneWidget);

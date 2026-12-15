@@ -9,7 +9,8 @@ class MlKitOcrEngine implements OcrEngine {
 
   @override
   Future<String> recognize(String path) async {
-    final engine = TextRecognizer();
+    // The Latin script model handles English; it is not a language filter.
+    final engine = TextRecognizer(script: TextRecognitionScript.latin);
     try {
       return (await engine.processImage(InputImage.fromFilePath(path))).text;
     } finally {

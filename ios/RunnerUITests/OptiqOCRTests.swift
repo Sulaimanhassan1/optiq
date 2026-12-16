@@ -1,7 +1,7 @@
 import XCTest
 
 final class OptiqOCRTests: XCTestCase {
-  func testImportedPhotoRecognizesTextAndSavesPDF() {
+  func testImportedPhotoRecognizesTextAndReopensSearchablePDF() {
     let expectedText = "OPTIQ OCR SAMPLE 4827"
     let app = XCUIApplication()
     app.launch()
@@ -24,6 +24,18 @@ final class OptiqOCRTests: XCTestCase {
     let save = app.buttons["Save PDF"]
     XCTAssertTrue(save.waitForExistence(timeout: 60), app.debugDescription)
     XCTAssertEqual(app.textFields.firstMatch.value as? String, expectedText)
+    let searchable = app.switches.matching(NSPredicate(
+      format: "label CONTAINS %@", "Add searchable text"
+    )).firstMatch
+    for _ in 0..<5 {
+      if searchable.exists && searchable.isHittable { break }
+      app.swipeUp()
+    }
+    guard searchable.exists && searchable.isHittable else {
+      return XCTFail("The searchable PDF option was not available for the sample.")
+    }
+    searchable.tap()
+    guard save.isHittable else { return XCTFail("Save PDF is not available.") }
     save.tap()
 
     let newPDF = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -40,7 +52,14 @@ final class OptiqOCRTests: XCTestCase {
     XCTAssertTrue(restoredPDF.waitForExistence(timeout: 60),
                   "The saved document should persist across launches.")
     restoredPDF.tap()
-    XCTAssertTrue(app.images.matching(NSPredicate(format: "label == %@", "Page 1 of 1"))
-      .firstMatch.waitForExistence(timeout: 30), "The saved PDF should render inside Optiq.")
+    let scanPage = app.images.matching(NSPredicate(format: "label == %@", "Page 1 of 2")).firstMatch
+    XCTAssertTrue(scanPage.waitForExistence(timeout: 30), "The saved scan should render as page one.")
+    let nextPage = app.buttons["Next page"]
+    guard nextPage.waitForExistence(timeout: 10), nextPage.isHittable else {
+      return XCTFail("The transcript page was not reachable.")
+    }
+    nextPage.tap()
+    let transcriptPage = app.images.matching(NSPredicate(format: "label == %@", "Page 2 of 2")).firstMatch
+    XCTAssertTrue(transcriptPage.waitForExistence(timeout: 30), "The saved transcript page should render.")
   }
 }

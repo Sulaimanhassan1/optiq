@@ -33,6 +33,18 @@ Scan or import a photo, then open **Extracted text** on the review screen. **Cop
 
 When Optiq detects a clear paper boundary, **Use suggested crop** previews a trimmed and straightened page. It starts off, so **Save PDF** keeps the original unless you choose the crop. Turning it off restores the original preview. Images with uncertain or clipped boundaries do not get a crop suggestion. Extracted text is always read from the original photo. The suggested crop is processed on-device in memory and is not saved separately.
 
+## Reopen a saved PDF
+
+Tap a document's name in the library to preview it inside Optiq. Use the arrows
+to move between pages and pinch to zoom. Preview does not share the file or
+require a network connection. **Share PDF** is still a separate action. The
+preview displays pages visually; use a PDF reader to run text search on a
+searchable export.
+
+Only one page is rendered at a time. iOS renders from memory; Android uses a
+seekable, app-private descriptor and removes its filename before writing any
+unencrypted PDF bytes. Neither path adds a persistent plaintext preview file.
+
 ## Test the mobile workflow
 
 The Android crop preview debug build installs beside the earlier debug app as `com.edgecraftlabs.optiq.cropdebug` with a separate library. It does not replace the earlier app or vault. The release application ID is unchanged.

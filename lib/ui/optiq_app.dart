@@ -5,12 +5,20 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../application/library_controller.dart';
+import '../documents/document_repository.dart';
 import '../export/scan_transcript.dart';
+import '../preview/pdf_page_renderer.dart';
+import 'pdf_preview_screen.dart';
 
 class Optiq extends StatelessWidget {
-  const Optiq({super.key, required this.controller});
+  const Optiq({
+    super.key,
+    required this.controller,
+    this.previewRenderer = const NativePdfPageRenderer(),
+  });
 
   final LibraryController controller;
+  final PdfPageRenderer previewRenderer;
 
   ThemeData _theme(Brightness brightness) => ThemeData(
     brightness: brightness,
@@ -27,13 +35,21 @@ class Optiq extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: _theme(Brightness.light),
     darkTheme: _theme(Brightness.dark),
-    home: LibraryScreen(controller: controller),
+    home: LibraryScreen(
+      controller: controller,
+      previewRenderer: previewRenderer,
+    ),
   );
 }
 
 class LibraryScreen extends StatefulWidget {
-  const LibraryScreen({super.key, required this.controller});
+  const LibraryScreen({
+    super.key,
+    required this.controller,
+    required this.previewRenderer,
+  });
   final LibraryController controller;
+  final PdfPageRenderer previewRenderer;
 
   @override
   State<LibraryScreen> createState() => _LibraryScreenState();
@@ -59,6 +75,20 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => ScanReviewScreen(draft: draft)));
+  }
+
+  Future<void> _openPdf(DocumentEntry entry) async {
+    final bytes = await library.openForPreview(entry);
+    if (!mounted || bytes == null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => PdfPreviewScreen(
+          filename: entry.filename,
+          pdf: bytes,
+          renderer: widget.previewRenderer,
+        ),
+      ),
+    );
   }
 
   @override
@@ -185,6 +215,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                     Icons.picture_as_pdf_outlined,
                                   ),
                                   title: Text(entry.filename),
+                                  subtitle: const Text('Open PDF'),
+                                  onTap: canScan ? () => _openPdf(entry) : null,
                                   trailing: Builder(
                                     builder: (anchor) => IconButton(
                                       tooltip: 'Share PDF',

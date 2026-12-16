@@ -141,6 +141,15 @@ class LibraryController extends ChangeNotifier {
     },
   );
 
+  Future<Uint8List?> openForPreview(DocumentEntry entry) async {
+    if (!ready) return null;
+    Uint8List? bytes;
+    await _perform('Opening PDF', 'Unable to open this document.', () async {
+      bytes = await _documents!.read(entry);
+    });
+    return _disposed ? null : bytes;
+  }
+
   Future<void> share(DocumentEntry entry, Rect anchor) =>
       _perform('Preparing share', 'Unable to share this document.', () async {
         final bytes = await _documents!.read(entry);

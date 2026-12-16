@@ -8,7 +8,9 @@ final class OptiqOCRTests: XCTestCase {
 
     let importImage = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Import image")).firstMatch
     XCTAssertTrue(importImage.waitForExistence(timeout: 60))
-    let pdfs = app.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", expectedText + "_", ".pdf"))
+    let pdfs = app.descendants(matching: .any).matching(NSPredicate(
+      format: "label BEGINSWITH %@ AND label CONTAINS %@", expectedText + "_", ".pdf"
+    ))
     let existingLabels = Set(pdfs.allElementsBoundByIndex.map(\.label))
     importImage.tap()
 
@@ -33,7 +35,12 @@ final class OptiqOCRTests: XCTestCase {
     }
     app.terminate()
     app.launch()
-    XCTAssertTrue(app.otherElements.matching(NSPredicate(format: "label == %@", savedLabel))
-      .firstMatch.waitForExistence(timeout: 60), "The saved document should persist across launches.")
+    let restoredPDF = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label == %@", savedLabel)).firstMatch
+    XCTAssertTrue(restoredPDF.waitForExistence(timeout: 60),
+                  "The saved document should persist across launches.")
+    restoredPDF.tap()
+    XCTAssertTrue(app.images.matching(NSPredicate(format: "label == %@", "Page 1 of 1"))
+      .firstMatch.waitForExistence(timeout: 30), "The saved PDF should render inside Optiq.")
   }
 }
